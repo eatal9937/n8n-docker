@@ -11,7 +11,8 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "line-bot",
-        "options": {}
+        "options": {},
+        "responseMode": "onReceived"
       },
       "id": "line-webhook-01",
       "name": "LINE Webhook",
@@ -25,7 +26,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.item.json.body || {};\nconst events = body.events || [];\n\nconst output = [];\n\nfor (const event of events) {\n    if (event.type === 'message' && event.message?.type === 'text') {\n        let text = event.message.text.trim();\n        // Clean out bot name mentions\n        text = text.replace(/@?Captain\\s*Copilot/gi, '')\n                   .replace(/@?Captain/gi, '')\n                   .replace(/@?Copilot/gi, '')\n                   .replace(/@\\S+/g, '')\n                   .replace(/บอท/g, '')\n                   .trim();\n\n        const lower = text.toLowerCase();\n        const replyToken = event.replyToken;\n        const source = event.source || {};\n        const isGroup = source.type === 'group' || source.type === 'room';\n        const groupId = source.groupId || source.roomId || null;\n        const userId = source.userId || null;\n\n        let action = 'ignore';\n        let query = text;\n\n        // Help command keywords\n        const isHelpCommand = (\n            text === 'ช่วยเหลือ' ||\n            text === 'วิธีใช้' ||\n            text === 'คำสั่ง' ||\n            text === 'คู่มือ' ||\n            text === 'เมนู' ||\n            lower === 'help' ||\n            lower === 'menu' ||\n            lower === 'commands' ||\n            text.includes('ช่วยเหลือ') ||\n            text.includes('วิธีใช้บอท') ||\n            text.includes('วิธีใช้งาน') ||\n            text.includes('คำสั่งบอท')\n        );\n\n        // Daily Standup / Morning Briefing keywords\n        const isStandup = (\n            text === 'สรุปเช้า' ||\n            text === 'standup' ||\n            lower === 'standup' ||\n            text === 'สรุปงานเช้า' ||\n            text === 'บรีฟเช้า' ||\n            text === 'รายงานเช้า' ||\n            text.includes('สรุปเช้า') ||\n            text.includes('สรุปงานเช้า') ||\n            text.includes('บรีฟงาน')\n        );\n\n        // Customer Site / Sold To lookup keywords\n        const soldToMatch = (\n            text.match(/^(?:sold\\s*to|soldto|เลขไซต์|รหัสลูกค้า|ข้อมูลไซต์|ขอข้อมูลไซต์|ไซต์|ค้นหา\\s*sold|info\\s*site|info)\\s*(.*)$/i) ||\n            text.match(/(.*?)\\s*(?:ข้อมูลไซต์|ขอข้อมูลไซต์)$/i)\n        );\n        \n        // Case status / count / search detection\n        const statusMatch = (\n            text.match(/^(?:สถานะ|status|เช็คเคส|ตามเคส|เคส|มีกี่เคส|เช็คสถานะ)\\s*(.*)$/i) ||\n            text.match(/(.*?)(?:มีกี่เคส|มีเคสอะไรบ้าง|มีเคสกี่เคส|เคสมีอะไรบ้าง|กี่เคส)/i) ||\n            text.match(/\\b(1-\\d{10,12})\\b/) ||\n            text.match(/\\b(TKT-\\d{5})\\b/i) ||\n            (text.includes('เคส') && (text.includes('ธนชาต') || text.includes('ไทยประกัน') || text.includes('กฟน') || text.includes('ทอ') || text.includes('cimb') || text.includes('mea')))\n        );\n        \n        // Technical problem / Incident detection keywords\n        const isProblemKeywords = (\n            text.includes('เปิดเคส') || lower.includes('open case') || text.includes('สร้างเคส') || text.includes('แจ้งเคส') || text.includes('เคสใหม่') ||\n            text.includes('โทรไม่ได้') || text.includes('โทรออกไม่ได้') || text.includes('รับสายไม่ได้') || text.includes('สายตัด') ||\n            lower.includes('reorder') || lower.includes('forbidden') || lower.includes('403') || lower.includes('503') || lower.includes('500') ||\n            lower.includes('cm 8') || lower.includes('cm 7') || lower.includes('cm 6') || lower.includes('list trace') || lower.includes('sip trunk') ||\n            text.includes('ลูกค้า') && (text.includes('ตู้') || text.includes('cm') || text.includes('โทร') || text.includes('อาการ') || text.includes('ปัญหา'))\n        );\n\n        const isGeneralAIChat = (\n            !isGroup || event.message.text.includes('@Captain') || event.message.text.includes('@บอท') || lower.includes('avaya') || lower.includes('copilot')\n        );\n\n        if (isHelpCommand) {\n            action = 'help';\n            query = text;\n        } else if (isStandup) {\n            action = 'check_status';\n            query = '__STANDUP__';\n        } else if (soldToMatch && (soldToMatch[1] || soldToMatch[0])) {\n            action = 'lookup_sold_to';\n            query = (soldToMatch[1] || soldToMatch[0]).trim();\n        } else if (statusMatch) {\n            action = 'check_status';\n            if (statusMatch[1] && statusMatch[1].trim()) {\n                query = statusMatch[1].trim().replace(/(?:มีกี่เคส|มีเคสอะไรบ้าง|มีเคสกี่เคส|กี่เคส)/g, '').trim();\n            } else if (statusMatch[0]) {\n                query = statusMatch[0].trim().replace(/(?:มีกี่เคส|มีเคสอะไรบ้าง|มีเคสกี่เคส|กี่เคส)/g, '').trim();\n            }\n            if (!query) query = text.replace(/(?:มีกี่เคส|มีเคสอะไรบ้าง|กี่เคส|เคส)/g, '').trim();\n        } else if (isProblemKeywords) {\n            action = 'open_case';\n            query = text.replace(/^(?:เปิดเคส|open case|สร้างเคส|แจ้งเคส|เคสใหม่)[:\\s]*/i, '').trim() || text;\n        } else if (isGeneralAIChat) {\n            action = 'ai_chat';\n            query = text;\n        }\n\n        output.push({\n            json: {\n                action: action,\n                query: query,\n                rawText: text,\n                replyToken: replyToken,\n                groupId: groupId,\n                userId: userId,\n                isGroup: isGroup\n            }\n        });\n    }\n}\n\nreturn output;"
+        "jsCode": "const body = $input.item.json.body || {};\nconst events = body.events || [];\nconst output = [];\n\nfor (const event of events) {\n    if (event.type !== 'message' || !event.message) continue;\n\n    const replyToken = event.replyToken;\n    const source = event.source || {};\n    const isGroup = source.type === 'group' || source.type === 'room';\n    const groupId = source.groupId || source.roomId || null;\n    const userId = source.userId || null;\n    const eventId = event.webhookEventId || event.message.id || String(Date.now());\n    const mentionees = event.message.mention?.mentionees || [];\n    const mentionedUserIds = mentionees.map(m => m.userId).filter(Boolean);\n    const hasSelfMention = mentionees.some(m => m.isSelf === true);\n\n    if (event.message.type === 'audio') {\n        if (isGroup) {\n            output.push({\n                json: {\n                    action: 'luna_group_silent',\n                    query: '',\n                    rawText: '[ส่งไฟล์เสียงในกลุ่ม]',\n                    messageType: 'audio',\n                    mentionedLuna: false,\n                    mentionedUserIds,\n                    messageId: event.message.id,\n                    eventId,\n                    replyToken,\n                    groupId,\n                    userId,\n                    isGroup,\n                }\n            });\n        } else {\n            output.push({\n                json: {\n                    action: 'luna_audio',\n                    query: '',\n                    rawText: '',\n                    messageId: event.message.id,\n                    eventId,\n                    replyToken,\n                    groupId,\n                    userId,\n                    isGroup,\n                }\n            });\n        }\n        continue;\n    }\n\n    if (event.message.type === 'image') {\n        if (isGroup) {\n            output.push({\n                json: {\n                    action: 'luna_group_silent',\n                    query: '',\n                    rawText: '[ส่งรูปภาพในกลุ่ม]',\n                    messageType: 'image',\n                    mentionedLuna: false,\n                    mentionedUserIds,\n                    messageId: event.message.id,\n                    eventId,\n                    replyToken,\n                    groupId,\n                    userId,\n                    isGroup,\n                }\n            });\n        } else {\n            output.push({\n                json: {\n                    action: 'luna_image',\n                    query: '',\n                    rawText: '',\n                    messageId: event.message.id,\n                    eventId,\n                    replyToken,\n                    groupId,\n                    userId,\n                    isGroup,\n                }\n            });\n        }\n        continue;\n    }\n\n    if (event.message.type === 'file' && isGroup) {\n        output.push({\n            json: {\n                action: 'luna_group_silent',\n                query: '',\n                rawText: '[ส่งไฟล์ในกลุ่ม: ' + (event.message.fileName || 'file') + ']',\n                messageType: 'file',\n                mentionedLuna: false,\n                mentionedUserIds,\n                messageId: event.message.id,\n                eventId,\n                replyToken,\n                groupId,\n                userId,\n                isGroup,\n            }\n        });\n        continue;\n    }\n\n    if (event.message.type === 'text') {\n        const originalText = event.message.text.trim();\n        const hasOtherMention = mentionees.length > 0 && !hasSelfMention;\n        const isBotTagged = hasSelfMention || (!hasOtherMention && /(?:^|\\s)@(?:luna|ลูน่า|captain\\s*copilot|captain\\s*co)(?:\\s|$)/i.test(originalText));\n\n        // STRICT SILENT GROUP RULE: Never reply in a group unless explicitly @tagged\n        if (isGroup && !isBotTagged) {\n            output.push({\n                json: {\n                    action: 'luna_group_silent',\n                    query: originalText,\n                    rawText: originalText,\n                    messageType: 'text',\n                    mentionedLuna: false,\n                    mentionedUserIds,\n                    eventId,\n                    replyToken,\n                    groupId,\n                    userId,\n                    isGroup,\n                }\n            });\n            continue;\n        }\n\n        let text = originalText\n            .replace(/@?Captain\\s*Co(?:pilot)?/gi, '')\n            .replace(/@?Copilot/gi, '')\n            .replace(/@?LUNA/gi, '')\n            .replace(/@?ลูน่า/gi, '')\n            .replace(/@\\S+/g, '')\n            .replace(/บอท/g, '')\n            .trim();\n\n        const lower = text.toLowerCase();\n        let action = 'ai_chat';\n        let query = text || originalText;\n\n        const isHelpCommand = (\n            text === 'ช่วยเหลือ' || text === 'วิธีใช้' || text === 'คำสั่ง' || text === 'คู่มือ' || text === 'เมนู' ||\n            lower === 'help' || lower === 'menu' || lower === 'commands' ||\n            text.includes('ช่วยเหลือ') || text.includes('วิธีใช้บอท') || text.includes('วิธีใช้งาน') || text.includes('คำสั่งบอท')\n        );\n\n        const isStandup = (\n            text === 'สรุปเช้า' || text === 'standup' || lower === 'standup' ||\n            text === 'สรุปงานเช้า' || text === 'บรีฟเช้า' || text === 'รายงานเช้า' ||\n            text.includes('สรุปเช้า') || text.includes('สรุปงานเช้า') || text.includes('บรีฟงาน')\n        );\n\n        const soldToMatch = (\n            text.match(/^(?:sold\\s*to|soldto|เลขไซต์|รหัสลูกค้า|ข้อมูลไซต์|ขอข้อมูลไซต์|ไซต์|ค้นหา\\s*sold|info\\s*site|info)\\s*(.*)$/i) ||\n            text.match(/(.*?)\\s*(?:ข้อมูลไซต์|ขอข้อมูลไซต์)$/i)\n        );\n\n        const statusMatch = (\n            text.match(/^(?:สถานะ|status|เช็คเคส|เช็คเคจ|ตามเคส|ตามเคจ|มีกี่เคส|มีกี่เคจ|เช็คสถานะ)\\s*(.*)$/i) ||\n            text.match(/(.*?)(?:มีกี่เคส|มีกี่เคจ|มีเคสอะไรบ้าง|มีเคจอะไรบ้าง|เคสมีอะไรบ้าง|กี่เคส|กี่เคจ)/i) ||\n            text.match(/\\b(1-\\d{10,12})\\b/) ||\n            text.match(/\\b(TKT-\\d{5})\\b/i) ||\n            ((text.includes('เคส') || text.includes('เคจ')) && (text.includes('ธนชาต') || text.includes('ไทยประกัน') || text.includes('กฟน') || text.includes('ทอ') || text.includes('cimb') || text.includes('mea') || text.includes('กบข')))\n        );\n\n        const isOpenCaseExplicit = (\n            Boolean(text.match(/(?:เปิด|แจ้ง|สร้าง|ขอเปิด|ลง|ส่ง)\\s*(?:เคส|เคจ|ตั๋ว|case)/i)) ||\n            Boolean(text.match(/(?:เคส|เคจ)\\s*ใหม่/i)) ||\n            Boolean(text.match(/\\b(?:open|create|new|log)\\s*case\\b/i)) ||\n            text.includes('เปิดเคส') || text.includes('เปิดเคจ') ||\n            text.includes('สร้างเคส') || text.includes('สร้างเคจ') ||\n            text.includes('แจ้งเคส') || text.includes('แจ้งเคจ') ||\n            text.includes('ขอเปิดเคส') || text.includes('ขอเปิดเคจ') ||\n            text.includes('เคสใหม่') || text.includes('เคจใหม่')\n        );\n\n        const isProblemKeywords = (\n            isOpenCaseExplicit ||\n            text.includes('โทรไม่ได้') || text.includes('โทรออกไม่ได้') || text.includes('รับสายไม่ได้') || text.includes('สายตัด') ||\n            lower.includes('reorder') || lower.includes('forbidden') || lower.includes('403') || lower.includes('503') || lower.includes('500') ||\n            lower.includes('cm 8') || lower.includes('cm 7') || lower.includes('cm 6') || lower.includes('list trace') || lower.includes('sip trunk') ||\n            lower.includes('aads') || lower.includes('smgr') || lower.includes('asbce') ||\n            (text.includes('ลูกค้า') && (text.includes('ตู้') || text.includes('cm') || text.includes('โทร') || text.includes('อาการ') || text.includes('ปัญหา') || text.includes('aads') || text.includes('script')))\n        );\n\n        if (isHelpCommand) {\n            action = 'help';\n            query = text;\n        } else if (isStandup) {\n            action = 'check_status';\n            query = '__STANDUP__';\n        } else if (soldToMatch && (soldToMatch[1] || soldToMatch[0])) {\n            action = 'lookup_sold_to';\n            query = (soldToMatch[1] || soldToMatch[0]).trim();\n        } else if (isOpenCaseExplicit) {\n            action = 'open_case';\n            query = text.replace(/^(?:เปิดเคส|เปิดเคจ|open case|สร้างเคส|สร้างเคจ|แจ้งเคส|แจ้งเคจ|ขอเปิดเคส|ขอเปิดเคจ|ลงเคส|ลงเคจ|ส่งเคส|ส่งเคจ|เคสใหม่|เคจใหม่)[:\\s]*/i, '').trim() || text;\n        } else if (statusMatch) {\n            action = 'check_status';\n            if (statusMatch[1] && statusMatch[1].trim()) {\n                query = statusMatch[1].trim().replace(/(?:มีกี่เคส|มีกี่เคจ|มีเคสอะไรบ้าง|มีเคจอะไรบ้าง|กี่เคส|กี่เคจ)/g, '').trim();\n            } else if (statusMatch[0]) {\n                query = statusMatch[0].trim().replace(/(?:มีกี่เคส|มีกี่เคจ|มีเคสอะไรบ้าง|มีเคจอะไรบ้าง|กี่เคส|กี่เคจ)/g, '').trim();\n            }\n            if (!query) query = text.replace(/(?:มีกี่เคส|มีกี่เคจ|มีเคสอะไรบ้าง|กี่เคส|กี่เคจ|เคส|เคจ)/g, '').trim();\n        } else if (isProblemKeywords) {\n            action = 'open_case';\n            query = text.replace(/^(?:เปิดเคส|เปิดเคจ|open case|สร้างเคส|สร้างเคจ|แจ้งเคส|แจ้งเคจ|ขอเปิดเคส|ขอเปิดเคจ|เคสใหม่|เคจใหม่)[:\\s]*/i, '').trim() || text;\n        }\n\n        output.push({\n            json: {\n                action,\n                query,\n                rawText: originalText,\n                mentionedLuna: isBotTagged,\n                mentionedUserIds,\n                eventId,\n                replyToken,\n                groupId,\n                userId,\n                isGroup,\n            }\n        });\n    }\n}\n\nreturn output;"
       },
       "id": "filter-parser-01",
       "name": "Parse & Route Events",
@@ -154,6 +155,75 @@
               },
               "renameOutput": true,
               "outputKey": "Help Guide"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "luna_group_silent",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "LUNA Group Silent"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "luna_audio",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "LUNA Voice Audio"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "luna_image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "LUNA Vision Image"
             }
           ]
         },
@@ -200,13 +270,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "Authorization",
-              "value": "Bearer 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"
+              "value": "Bearer AIzaSyAl_UrP14cIRkQQz6hegoUvjG72gVjVzRs"
             },
             {
               "name": "Content-Type",
@@ -216,7 +286,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{\n  JSON.stringify({\n    model: \"openai/gpt-oss-120b\",\n    messages: [\n      {\n        role: \"system\",\n        content: \"คุณคือ Captain Copilot ผู้ช่วยวิศวกร Avaya Telephony & Telecom ประจำทีม JADS Comm\\nผู้ใช้ต้องการให้คุณช่วยสรุปและร่างเทมเพลตสำหรับเปิดเคสกับ Avaya TAC Support อย่างมืออาชีพ\\n\\nรายชื่อสมาชิกในทีมวิศวกร (ระบุผู้รับผิดชอบ):\\n- Beer PRIORITY (เบียร์)\\n- Chalerm (เฉลิม)\\n- Jackie Chan Nakama (แจ็คกี้)\\n- kai_amnat (ไก่/อำนาจ)\\n- Nueng (หนึ่ง)\\n- Romance (โรม)\\n- Surawat🐸6915 (สุรวัฒน์/กบ)\\n- tohtoro Qool @60 (ต่อ)\\n- Toh Phakdee (โต้ง)\\n- Ton (ต้น)\\n- Phongthep Phimthong (Captain - ค่าเริ่มต้นถ้าไม่ได้ระบุใคร)\\n\\nให้สรุปออกมา 2 ส่วน:\\n1. 📋 ข้อมูลเปิดเคส (ภาษาไทย สำหรับทีม):\\n• ผู้รับผิดชอบไซต์/เคส: [แท็ก @ชื่อไลน์ ตามรายชื่อด้านบน หากไม่ได้ระบุให้เป็น @Captain (Phongthep)]\\n• สรุปอาการ, อุปกรณ์ที่พบปัญหา, ผลกระทบ\\n• สิ่งที่ทีมต้องเตรียม (เช่น MST trace, sniffer/pcap, logs)\\n\\n2. 📄 Official Avaya SR Template (ภาษาอังกฤษมาตรฐาน Avaya สำหรับส่งเปิดเคส):\\n- Subject:\\n- Product & Release (e.g. CM 8.1.3, Session Manager):\\n- Problem Description:\\n- Business Impact / Urgency (Severity 1-4):\\n- Troubleshooting Performed:\\n- Collected Logs/Traces attached:\\n\\nตอบกระชับ ตรงประเด็น ชัดเจน\"\n      },\n      {\n        role: \"user\",\n        content: $json.query\n      }\n    ],\n    temperature: 0.3,\n    max_tokens: 1500\n  })\n}}",
+        "jsonBody": "={{\n  JSON.stringify({\n    model: \"gemini-2.5-flash\",\n    messages: [\n      {\n        role: \"system\",\n        content: \"คุณคือ Captain Copilot ผู้ช่วยวิศวกร Avaya Telephony & Telecom ประจำทีม JADS Comm\\nผู้ใช้ต้องการให้คุณช่วยสรุปและร่างเทมเพลตสำหรับเปิดเคสกับ Avaya TAC Support อย่างมืออาชีพ\\n\\nรายชื่อสมาชิกในทีมวิศวกร (ระบุผู้รับผิดชอบ):\\n- Beer PRIORITY (เบียร์)\\n- Chalerm (เฉลิม)\\n- Jackie Chan Nakama (แจ็คกี้)\\n- kai_amnat (ไก่/อำนาจ)\\n- Nueng (หนึ่ง)\\n- Romance (โรม)\\n- Surawat🐸6915 (สุรวัฒน์/กบ)\\n- tohtoro Qool @60 (ต่อ)\\n- Toh Phakdee (โต้ง)\\n- Ton (ต้น)\\n- Phongthep Phimthong (Captain - ค่าเริ่มต้นถ้าไม่ได้ระบุใคร)\\n\\nให้สรุปออกมา 2 ส่วน:\\n1. 📋 ข้อมูลเปิดเคส (ภาษาไทย สำหรับทีม):\\n• ผู้รับผิดชอบไซต์/เคส: [แท็ก @ชื่อไลน์ ตามรายชื่อด้านบน หากไม่ได้ระบุให้เป็น @Captain (Phongthep)]\\n• สรุปอาการ, อุปกรณ์ที่พบปัญหา, ผลกระทบ\\n• สิ่งที่ทีมต้องเตรียม (เช่น MST trace, sniffer/pcap, logs)\\n\\n2. 📄 Official Avaya SR Template (ภาษาอังกฤษมาตรฐาน Avaya สำหรับส่งเปิดเคส):\\n- Subject:\\n- Product & Release (e.g. CM 8.1.3, Session Manager):\\n- Problem Description:\\n- Business Impact / Urgency (Severity 1-4):\\n- Troubleshooting Performed:\\n- Collected Logs/Traces attached:\\n\\nตอบกระชับ ตรงประเด็น ชัดเจน\"\n      },\n      {\n        role: \"user\",\n        content: $json.query\n      }\n    ],\n    temperature: 0.3,\n    max_tokens: 4096\n  })\n}}",
         "options": {
           "timeout": 25000
         }
@@ -246,13 +316,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "url": "http://100.113.22.99:8090/v1/agent/turn",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "Authorization",
-              "value": "Bearer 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"
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
             },
             {
               "name": "Content-Type",
@@ -262,9 +332,9 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{\n  JSON.stringify({\n    model: \"openai/gpt-oss-120b\",\n    messages: [\n      {\n        role: \"system\",\n        content: \"คุณคือ Captain Copilot ที่ปรึกษาวิศวกรโทรคมนาคม (Avaya, SIP, VoIP, Network, Odoo Helpdesk) ผู้เชี่ยวชาญระดับ Senior ของทีม\\n- ตอบคำถามอย่างสุภาพ ฉลาด ตรงประเด็น อธิบายขั้นตอนแก้ปัญหาหรือวิเคราะห์ Root Cause ได้ชัดเจน\\n- ใช้ภาษาไทยเป็นหลัก ยกเว้น technical term หรือคำสั่ง CLI\\n- หากเกี่ยวข้องกับการติดต่อ Avaya Support แนะนำ technical logs ที่ควรเก็บประกอบเสมอ\"\n      },\n      {\n        role: \"user\",\n        content: $json.query\n      }\n    ],\n    temperature: 0.4,\n    max_tokens: 1200\n  })\n}}",
+        "jsonBody": "={{ JSON.stringify({ channel: \"line\", user_id: $json.userId, event_id: $json.eventId, text: $json.query }) }}",
         "options": {
-          "timeout": 25000
+          "timeout": 65000
         }
       },
       "id": "groq-ai-chat-node",
@@ -278,7 +348,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst aiResp = $input.item.json;\nconst meta = $('Parse & Route Events').item.json;\nconst answer = aiResp.choices?.[0]?.message?.content || \"ขออภัยครับ ไม่สามารถประมวลผลข้อความได้\";\n\nreturn {\n    json: {\n        replyToken: meta.replyToken,\n        text: `🤖 [Captain Copilot]:\n${answer}`\n    }\n};\n"
+        "jsCode": "const aiResp = $input.item.json || {};\nconst meta = $('Parse & Route Events').item.json;\nlet answer = aiResp.reply_text || aiResp.choices?.[0]?.message?.content || \"ขออภัยค่ะ ไม่สามารถประมวลผลข้อความได้\";\nif (Array.isArray(aiResp.pending_approvals) && aiResp.pending_approvals.length > 0) {\n    answer += \"\\n\\n📩 ส่งปุ่มยืนยันไปที่ Telegram @luna_secretary_bot แล้วค่ะ\";\n}\nreturn {\n    json: {\n        replyToken: meta.replyToken,\n        text: answer.slice(0, 4500)\n    }\n};"
       },
       "id": "format-ai-chat",
       "name": "Format AI Response",
@@ -417,13 +487,13 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
               "name": "Authorization",
-              "value": "Bearer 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"
+              "value": "Bearer AIzaSyAl_UrP14cIRkQQz6hegoUvjG72gVjVzRs"
             },
             {
               "name": "Content-Type",
@@ -433,7 +503,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{\n  JSON.stringify({\n    model: \"openai/gpt-oss-120b\",\n    messages: [\n      {\n        role: \"system\",\n        content: \"You are an Elite Enterprise Telecom Engineer at JADS Comm Limited. Your role is to draft professional, concise, polite yet urgent English follow-up emails to Avaya Support TAC on behalf of the team. Review the ticket details and the latest email history. Provide a complete follow-up email starting with 'Subject:' and followed by the email body.\"\n      },\n      {\n        role: \"user\",\n        content: `Ticket Ref: #${$json.ticket?.ref || $json.ticket?.id}\\nCustomer: ${$json.ticket?.customer || '-'}\\nAvaya SR#: ${$json.ticket?.avaya_sr_number || '-'}\\nSubject: ${$json.ticket?.subject || '-'}\\nCurrent Status: ${$json.ticket?.state || '-'}\\nAvaya Status: ${$json.ticket?.avaya_status || '-'}\\nSite Engineer: ${$json.ticket?.site_engineer || '-'}\\n\\nRecent Email/Chatter History:\\n${($json.messages || []).slice(0, 3).map(m => `[From: ${m.author || 'Support'} | Date: ${m.date || '-'}]\\nSubject: ${m.subject || '-'}\\nMessage: ${(m.body || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().substring(0, 350)}`).join('\\n---\\n')}\\n\\nPlease draft an urgent, polite follow-up email to Avaya TAC requesting an update and next steps.`\n      }\n    ],\n    temperature: 0.3,\n    max_tokens: 500\n  })\n}}",
+        "jsonBody": "={{\n  JSON.stringify({\n    model: \"gemini-2.5-flash\",\n    messages: [\n      {\n        role: \"system\",\n        content: \"You are an Elite Enterprise Telecom Engineer at JADS Comm Limited. Your role is to draft professional, concise, polite yet urgent English follow-up emails to Avaya Support TAC on behalf of the team. Review the ticket details and the latest email history. Provide a complete follow-up email starting with 'Subject:' and followed by the email body.\"\n      },\n      {\n        role: \"user\",\n        content: `Ticket Ref: #${$json.ticket?.ref || $json.ticket?.id}\\nCustomer: ${$json.ticket?.customer || '-'}\\nAvaya SR#: ${$json.ticket?.avaya_sr_number || '-'}\\nSubject: ${$json.ticket?.subject || '-'}\\nCurrent Status: ${$json.ticket?.state || '-'}\\nAvaya Status: ${$json.ticket?.avaya_status || '-'}\\nSite Engineer: ${$json.ticket?.site_engineer || '-'}\\n\\nRecent Email/Chatter History:\\n${($json.messages || []).slice(0, 3).map(m => `[From: ${m.author || 'Support'} | Date: ${m.date || '-'}]\\nSubject: ${m.subject || '-'}\\nMessage: ${(m.body || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().substring(0, 350)}`).join('\\n---\\n')}\\n\\nPlease draft an urgent, polite follow-up email to Avaya TAC requesting an update and next steps.`\n      }\n    ],\n    temperature: 0.3,\n    max_tokens: 4096\n  })\n}}",
         "options": {
           "timeout": 20000
         }
@@ -488,6 +558,271 @@
         1856,
         384
       ]
+    },
+    {
+      "id": "luna-group-ingest",
+      "name": "LUNA Silent Group Ingest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        760
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/groups/ingest",
+        "options": {
+          "timeout": 65000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ group_id: $json.groupId, sender_id: $json.userId, message_type: $json.messageType || \"text\", text: $json.rawText, mentioned_luna: false, mentioned_user_ids: $json.mentionedUserIds || [], event_id: $json.eventId }) }}"
+      }
+    },
+    {
+      "id": "luna-group-if",
+      "name": "Check Group Should Reply",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        760
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.should_reply }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "luna-group-fmt",
+      "name": "Format Group Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        740
+      ],
+      "parameters": {
+        "jsCode": "const meta = $('Parse & Route Events').item.json;\nreturn [{ json: { replyToken: meta.replyToken, text: ($json.reply_text || '').slice(0, 4500) } }];"
+      }
+    },
+    {
+      "id": "luna-line-dl-audio",
+      "name": "LINE Download Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        960
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api-data.line.me/v2/bot/message/{{ $json.messageId }}/content",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer WNdOFqC4kto2088XfYnjyUtdFCsclKz3WO2mU0X4LlS0Z8ue0rULhH01s+HVk403o0Zxqjo64kdgRmz9CXw+6KV7gR2j4eFq37dVqdXzPdilT5SBB214alUlV3fOXacQul6h/Ml7egbQBtuhdf5fvAdB04t89/1O/w1cDnyilFU="
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "luna-line-whisper",
+      "name": "Whisper Transcribe (LINE)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1020,
+        960
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.10.51:9000/v1/audio/transcriptions",
+        "options": {
+          "timeout": 45000
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formData",
+              "name": "language",
+              "value": "th"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "luna-line-voice-ingest",
+      "name": "LUNA Media Ingest (LINE Voice)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        960
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/media/ingest",
+        "options": {
+          "timeout": 65000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: \"line\", user_id: $(\"Parse & Route Events\").item.json.userId, event_id: $(\"Parse & Route Events\").item.json.eventId, media_type: \"voice\", transcript_or_b64: ($json.text || \"\").trim() || \"(ไม่สามารถถอดเสียงได้)\" }) }}"
+      }
+    },
+    {
+      "id": "luna-line-dl-img",
+      "name": "LINE Download Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        1140
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api-data.line.me/v2/bot/message/{{ $json.messageId }}/content",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer WNdOFqC4kto2088XfYnjyUtdFCsclKz3WO2mU0X4LlS0Z8ue0rULhH01s+HVk403o0Zxqjo64kdgRmz9CXw+6KV7gR2j4eFq37dVqdXzPdilT5SBB214alUlV3fOXacQul6h/Ml7egbQBtuhdf5fvAdB04t89/1O/w1cDnyilFU="
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "luna-line-b64-img",
+      "name": "Encode LINE Image Base64",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        1140
+      ],
+      "parameters": {
+        "jsCode": "const buf = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst mimeType = $input.item.binary?.data?.mimeType || 'image/jpeg';\nconst meta = $('Parse & Route Events').item.json;\nreturn [{ json: { base64: buf.toString('base64'), mimeType, userId: meta.userId, eventId: meta.eventId } }];"
+      }
+    },
+    {
+      "id": "luna-line-img-ingest",
+      "name": "LUNA Media Ingest (LINE Image)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        1140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/media/ingest",
+        "options": {
+          "timeout": 65000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: \"line\", user_id: $json.userId, event_id: $json.eventId, media_type: \"screenshot\", transcript_or_b64: $json.base64, mime_type: $json.mimeType }) }}"
+      }
+    },
+    {
+      "id": "luna-line-media-fmt",
+      "name": "Format Media Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        1050
+      ],
+      "parameters": {
+        "jsCode": "const res = $input.item.json || {};\nconst meta = $('Parse & Route Events').item.json;\nlet text = res.reply_text || 'ดำเนินการเรียบร้อยค่ะ';\nif (Array.isArray(res.pending_approvals) && res.pending_approvals.length > 0) {\n    text += \"\\n\\n📩 ส่งปุ่มยืนยันไปที่ Telegram @luna_secretary_bot แล้วค่ะ\";\n}\nreturn [{ json: { replyToken: meta.replyToken, text: text.slice(0, 4500) } }];"
+      }
     }
   ],
   "connections": {
@@ -546,6 +881,27 @@
         [
           {
             "node": "Format Help Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LUNA Silent Group Ingest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LINE Download Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LINE Download Image",
             "type": "main",
             "index": 0
           }
@@ -700,19 +1056,131 @@
           }
         ]
       ]
+    },
+    "LUNA Silent Group Ingest": {
+      "main": [
+        [
+          {
+            "node": "Check Group Should Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Group Should Reply": {
+      "main": [
+        [
+          {
+            "node": "Format Group Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Group Reply": {
+      "main": [
+        [
+          {
+            "node": "Send LINE Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LINE Download Audio": {
+      "main": [
+        [
+          {
+            "node": "Whisper Transcribe (LINE)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Whisper Transcribe (LINE)": {
+      "main": [
+        [
+          {
+            "node": "LUNA Media Ingest (LINE Voice)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LUNA Media Ingest (LINE Voice)": {
+      "main": [
+        [
+          {
+            "node": "Format Media Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LINE Download Image": {
+      "main": [
+        [
+          {
+            "node": "Encode LINE Image Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encode LINE Image Base64": {
+      "main": [
+        [
+          {
+            "node": "LUNA Media Ingest (LINE Image)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LUNA Media Ingest (LINE Image)": {
+      "main": [
+        [
+          {
+            "node": "Format Media Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Media Reply": {
+      "main": [
+        [
+          {
+            "node": "Send LINE Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "errorWorkflow": "LUNA_WF13_ERROR_01"
   },
   "staticData": null,
   "meta": null,
   "nodeGroups": [],
   "pinData": {},
-  "versionId": "f5e57459-366c-41f9-96ba-d11e6f711555",
-  "activeVersionId": "6630f1e4-8bd1-4379-9288-ca983ba58365",
-  "versionCounter": 25,
+  "versionId": "27448453-ecf0-48c2-bd19-bbd843abf31d",
+  "activeVersionId": "27448453-ecf0-48c2-bd19-bbd843abf31d",
+  "versionCounter": 28,
   "triggerCount": 1,
   "sourceWorkflowId": null,
   "tags": [],

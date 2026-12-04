@@ -1,0 +1,125 @@
+{
+  "updatedAt": "2026-12-03T18:33:59.729Z",
+  "createdAt": "2026-12-03T18:33:59.729Z",
+  "id": "LUNA_WF11_MORNING_01",
+  "name": "LUNA_WF11_Morning_Briefing",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "wf11-cron",
+      "name": "Daily 08:00 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wf11-post",
+      "name": "Generate & Push Morning Briefing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/briefing/morning",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 65000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 08:00 AM": {
+      "main": [
+        [
+          {
+            "node": "Generate & Push Morning Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LUNA_WF13_ERROR_01"
+  },
+  "staticData": {
+    "node:Daily 08:00 AM": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    }
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": null,
+  "versionId": "5399e270-3cb0-407c-a07f-34b4a2e69e28",
+  "activeVersionId": "5399e270-3cb0-407c-a07f-34b4a2e69e28",
+  "versionCounter": 1,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-03T18:33:59.732Z",
+      "createdAt": "2026-12-03T18:33:59.732Z",
+      "role": "workflow:owner",
+      "workflowId": "LUNA_WF11_MORNING_01",
+      "projectId": "UMM0I4tuyi1cTXOj",
+      "project": {
+        "updatedAt": "2026-04-22T05:08:56.859Z",
+        "createdAt": "2026-04-22T05:05:02.165Z",
+        "id": "UMM0I4tuyi1cTXOj",
+        "name": "Phongthep Phimthong <eatal9937@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "e708acb1-9ea4-43be-a7ac-b367590b60d3"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

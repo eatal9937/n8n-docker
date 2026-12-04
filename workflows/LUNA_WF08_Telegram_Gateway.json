@@ -1,0 +1,832 @@
+{
+  "updatedAt": "2026-12-03T17:47:02.472Z",
+  "createdAt": "2026-12-03T17:47:02.472Z",
+  "id": "LUNA_WF08_TG_GW_01",
+  "name": "LUNA_WF08_Telegram_Gateway",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "wf08-webhook",
+      "name": "Telegram Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        420
+      ],
+      "webhookId": "luna-telegram-gw",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "luna-telegram",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "wf08-classify",
+      "name": "Verify & Classify Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        420
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.item.json || {};\nconst headers = item.headers || {};\nlet secretOk = false;\nfor (const [k, v] of Object.entries(headers)) {\n  if (k.toLowerCase() === 'x-telegram-bot-api-secret-token' && v === 'MYCOYRnjz5XsAaEdJ09JKQetw-EvpsIE') {\n    secretOk = true;\n    break;\n  }\n}\nif (!secretOk) return [];\n\nconst body = item.body || {};\nconst updateId = body.update_id || Date.now();\nconst OWNER_ID = '8948351323';\n\nif (body.callback_query) {\n  const cq = body.callback_query;\n  const fromId = String(cq.from?.id || '');\n  if (fromId !== OWNER_ID) return [];\n  const data = String(cq.data || '');\n  const colonIdx = data.indexOf(':');\n  if (colonIdx <= 0) return [];\n  const prefix = data.slice(0, colonIdx);\n  const allowed = ['approve', 'reject', 'edit', 'snooze', 'done'];\n  if (!allowed.includes(prefix)) return [];\n  return [{\n    json: {\n      route: 'callback',\n      callback_id: cq.id,\n      callback_data: data,\n      prefix,\n      target_id: data.slice(colonIdx + 1),\n      chat_id: String(cq.message?.chat?.id || OWNER_ID),\n      message_id: cq.message?.message_id,\n      original_text: cq.message?.text || '',\n      event_id: `tg_cb_${updateId}`\n    }\n  }];\n}\n\nconst msg = body.message;\nif (!msg) return [];\nconst chatId = String(msg.chat?.id || '');\nconst fromId = String(msg.from?.id || '');\nif (chatId !== OWNER_ID && fromId !== OWNER_ID) return [];\n\nif (msg.voice || msg.audio) {\n  const media = msg.voice || msg.audio;\n  return [{\n    json: {\n      route: 'voice',\n      file_id: media.file_id,\n      chat_id: chatId,\n      caption: msg.caption || '',\n      event_id: `tg_voice_${updateId}`\n    }\n  }];\n}\n\nif (Array.isArray(msg.photo) && msg.photo.length > 0) {\n  const largest = msg.photo[msg.photo.length - 1];\n  return [{\n    json: {\n      route: 'photo',\n      file_id: largest.file_id,\n      chat_id: chatId,\n      caption: msg.caption || '',\n      event_id: `tg_photo_${updateId}`\n    }\n  }];\n}\n\nif (msg.text) {\n  return [{\n    json: {\n      route: 'text',\n      text: msg.text,\n      chat_id: chatId,\n      event_id: `tg_text_${updateId}`\n    }\n  }];\n}\n\nreturn [];\n"
+      }
+    },
+    {
+      "id": "wf08-switch",
+      "name": "Route Telegram Event",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        620,
+        420
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "callback",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "callback"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "text"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "voice",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "voice"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "photo",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "photo"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "wf08-resolve",
+      "name": "Handle LUNA Callback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/telegram/callback",
+        "options": {
+          "timeout": 35000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ callback_data: $json.callback_data, actor_id: $json.chat_id, chat_id: $json.chat_id, message_id: $json.message_id, original_text: $json.original_text }) }}"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "wf08-cb-fmt",
+      "name": "Format Callback Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const orig = $('Verify & Classify Event').item.json;\nconst res = $input.item.json || {};\nconst answerText = String(res.answer_text || res.detail || res.error?.message || 'ดำเนินการเรียบร้อย').slice(0, 190);\nconst editText = res.edit_text ? String(res.edit_text).slice(0, 4000) : '';\nconst shouldEdit = Boolean(editText);\nreturn [{ json: {\n  callback_id: orig.callback_id,\n  chat_id: orig.chat_id,\n  message_id: orig.message_id,\n  answer_text: answerText,\n  edit_text: editText,\n  should_edit: shouldEdit,\n  clear_keyboard: Boolean(res.clear_keyboard)\n} }];"
+      }
+    },
+    {
+      "id": "wf08-cb-ans",
+      "name": "Answer Callback Query",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/answerCallbackQuery",
+        "options": {
+          "timeout": 15000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ callback_query_id: $json.callback_id, text: $json.answer_text }) }}"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "wf08-cb-if-edit",
+      "name": "Should Edit Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-should-edit",
+              "leftValue": "={{ $json.should_edit }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "wf08-cb-edit",
+      "name": "Edit Approval Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        260
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/editMessageText",
+        "options": {
+          "timeout": 15000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $json.chat_id, message_id: $json.message_id, text: $json.edit_text, reply_markup: $json.clear_keyboard ? { inline_keyboard: [] } : undefined }) }}"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "wf08-luna-text",
+      "name": "Call LUNA Core (Text)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/agent/turn",
+        "options": {
+          "timeout": 65000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: \"telegram\", user_id: $json.chat_id, event_id: $json.event_id, text: $json.text }) }}"
+      }
+    },
+    {
+      "id": "wf08-tg-reply-text",
+      "name": "Send TG Text Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/sendMessage",
+        "options": {
+          "timeout": 15000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: \"8948351323\", text: ($json.reply_text || \"รับทราบค่ะ\").slice(0, 4000) }) }}"
+      }
+    },
+    {
+      "id": "wf08-get-voice",
+      "name": "TG Get Voice File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        560
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.telegram.org/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/getFile?file_id={{ $json.file_id }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wf08-dl-voice",
+      "name": "TG Download Voice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        560
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.telegram.org/file/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/{{ $json.result.file_path }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "wf08-whisper",
+      "name": "Whisper Transcribe (TG)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.10.51:9000/v1/audio/transcriptions",
+        "options": {
+          "timeout": 45000
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formData",
+              "name": "language",
+              "value": "th"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wf08-luna-voice",
+      "name": "LUNA Media Ingest (TG Voice)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/media/ingest",
+        "options": {
+          "timeout": 65000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: \"telegram\", user_id: $(\"Verify & Classify Event\").item.json.chat_id, event_id: $(\"Verify & Classify Event\").item.json.event_id, media_type: \"voice\", transcript_or_b64: ($json.text || \"\").trim() || \"(ไม่สามารถถอดเสียงได้)\", caption: $(\"Verify & Classify Event\").item.json.caption }) }}"
+      }
+    },
+    {
+      "id": "wf08-tg-reply-voice",
+      "name": "Send TG Voice Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/sendMessage",
+        "options": {
+          "timeout": 15000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: \"8948351323\", text: ($json.reply_text || \"รับทราบค่ะ\").slice(0, 4000) }) }}"
+      }
+    },
+    {
+      "id": "wf08-get-photo",
+      "name": "TG Get Photo File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        740
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.telegram.org/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/getFile?file_id={{ $json.file_id }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "wf08-dl-photo",
+      "name": "TG Download Photo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        740
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.telegram.org/file/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/{{ $json.result.file_path }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "wf08-b64-photo",
+      "name": "Encode TG Photo Base64",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        740
+      ],
+      "parameters": {
+        "jsCode": "const buf = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst mimeType = $input.item.binary?.data?.mimeType || 'image/jpeg';\nconst meta = $('Verify & Classify Event').item.json;\nreturn [{ json: { base64: buf.toString('base64'), mimeType, caption: meta.caption, chat_id: meta.chat_id, event_id: meta.event_id } }];"
+      }
+    },
+    {
+      "id": "wf08-luna-photo",
+      "name": "LUNA Media Ingest (TG Photo)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        740
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/media/ingest",
+        "options": {
+          "timeout": 65000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: \"telegram\", user_id: $json.chat_id, event_id: $json.event_id, media_type: \"screenshot\", transcript_or_b64: $json.base64, mime_type: $json.mimeType, caption: $json.caption }) }}"
+      }
+    },
+    {
+      "id": "wf08-tg-reply-photo",
+      "name": "Send TG Photo Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        740
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/sendMessage",
+        "options": {
+          "timeout": 15000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: \"8948351323\", text: ($json.reply_text || \"วิเคราะห์ภาพเรียบร้อยค่ะ\").slice(0, 4000) }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify & Classify Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify & Classify Event": {
+      "main": [
+        [
+          {
+            "node": "Route Telegram Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Telegram Event": {
+      "main": [
+        [
+          {
+            "node": "Handle LUNA Callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call LUNA Core (Text)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "TG Get Voice File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "TG Get Photo File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle LUNA Callback": {
+      "main": [
+        [
+          {
+            "node": "Format Callback Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Callback Result": {
+      "main": [
+        [
+          {
+            "node": "Answer Callback Query",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Should Edit Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Edit Message?": {
+      "main": [
+        [
+          {
+            "node": "Edit Approval Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Call LUNA Core (Text)": {
+      "main": [
+        [
+          {
+            "node": "Send TG Text Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TG Get Voice File": {
+      "main": [
+        [
+          {
+            "node": "TG Download Voice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TG Download Voice": {
+      "main": [
+        [
+          {
+            "node": "Whisper Transcribe (TG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Whisper Transcribe (TG)": {
+      "main": [
+        [
+          {
+            "node": "LUNA Media Ingest (TG Voice)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LUNA Media Ingest (TG Voice)": {
+      "main": [
+        [
+          {
+            "node": "Send TG Voice Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TG Get Photo File": {
+      "main": [
+        [
+          {
+            "node": "TG Download Photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TG Download Photo": {
+      "main": [
+        [
+          {
+            "node": "Encode TG Photo Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encode TG Photo Base64": {
+      "main": [
+        [
+          {
+            "node": "LUNA Media Ingest (TG Photo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LUNA Media Ingest (TG Photo)": {
+      "main": [
+        [
+          {
+            "node": "Send TG Photo Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LUNA_WF13_ERROR_01"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": null,
+  "versionId": "72feaacf-af56-4d44-87c5-f855f8df15c5",
+  "activeVersionId": "72feaacf-af56-4d44-87c5-f855f8df15c5",
+  "versionCounter": 3,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-03T17:47:02.477Z",
+      "createdAt": "2026-12-03T17:47:02.477Z",
+      "role": "workflow:owner",
+      "workflowId": "LUNA_WF08_TG_GW_01",
+      "projectId": "UMM0I4tuyi1cTXOj",
+      "project": {
+        "updatedAt": "2026-04-22T05:08:56.859Z",
+        "createdAt": "2026-04-22T05:05:02.165Z",
+        "id": "UMM0I4tuyi1cTXOj",
+        "name": "Phongthep Phimthong <eatal9937@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "e708acb1-9ea4-43be-a7ac-b367590b60d3"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "updatedAt": "2026-12-03T17:47:02.488Z",
+  "createdAt": "2026-12-03T17:47:02.488Z",
+  "id": "LUNA_WF13_ERROR_01",
+  "name": "LUNA_WF13_Error_Handler",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "wf13-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "wf13-format",
+      "name": "Format Error Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const d = $input.item.json || {};\nconst wf = d.workflow?.name || 'Unknown Workflow';\nconst node = d.execution?.lastNodeExecuted || 'Unknown Node';\nconst msg = d.execution?.error?.message || 'Unknown error';\nreturn [{ json: { text: `🚨 [LUNA Error Alert]\\n• Workflow: ${wf}\\n• Node: ${node}\\n• Error: ${String(msg).slice(0, 600)}` } }];"
+      }
+    },
+    {
+      "id": "wf13-send-tg",
+      "name": "Send Telegram Error Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot9087612628:AAF3mFKE1JW5TnWXjq47HM665qos4jsAprI/sendMessage",
+        "options": {
+          "timeout": 15000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: \"8948351323\", text: $json.text }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": null,
+  "versionId": "35013fbf-f8e7-43ce-8841-9292f19ac65f",
+  "activeVersionId": "35013fbf-f8e7-43ce-8841-9292f19ac65f",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-03T17:47:02.491Z",
+      "createdAt": "2026-12-03T17:47:02.491Z",
+      "role": "workflow:owner",
+      "workflowId": "LUNA_WF13_ERROR_01",
+      "projectId": "UMM0I4tuyi1cTXOj",
+      "project": {
+        "updatedAt": "2026-04-22T05:08:56.859Z",
+        "createdAt": "2026-04-22T05:05:02.165Z",
+        "id": "UMM0I4tuyi1cTXOj",
+        "name": "Phongthep Phimthong <eatal9937@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "e708acb1-9ea4-43be-a7ac-b367590b60d3"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

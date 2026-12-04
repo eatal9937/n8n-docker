@@ -1,0 +1,273 @@
+{
+  "updatedAt": "2026-12-03T18:33:59.735Z",
+  "createdAt": "2026-12-03T18:33:59.735Z",
+  "id": "LUNA_WF17_RADAR_01",
+  "name": "LUNA_WF17_WaitingFor_EOD",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "wf17-hourly",
+      "name": "Every Hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        180
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wf17-wait",
+      "name": "Check Waiting-For Overdue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/waiting-for/check",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 65000
+        }
+      }
+    },
+    {
+      "id": "wf17-eod-cron",
+      "name": "Daily 17:30 EOD",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        360
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 17,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wf17-eod",
+      "name": "Generate EOD Wrap-up",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        360
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/briefing/eod",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"mode\": \"eod\"}",
+        "options": {
+          "timeout": 65000
+        }
+      }
+    },
+    {
+      "id": "wf17-weekly-cron",
+      "name": "Friday 17:00 Weekly",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        540
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                5
+              ],
+              "triggerAtHour": 17,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wf17-weekly",
+      "name": "Generate Weekly Review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        540
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/briefing/eod",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"mode\": \"weekly\"}",
+        "options": {
+          "timeout": 65000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Hour": {
+      "main": [
+        [
+          {
+            "node": "Check Waiting-For Overdue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 17:30 EOD": {
+      "main": [
+        [
+          {
+            "node": "Generate EOD Wrap-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Friday 17:00 Weekly": {
+      "main": [
+        [
+          {
+            "node": "Generate Weekly Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LUNA_WF13_ERROR_01"
+  },
+  "staticData": {
+    "node:Every Hour": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    },
+    "node:Daily 17:30 EOD": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    },
+    "node:Friday 17:00 Weekly": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    }
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": null,
+  "versionId": "1181c252-9d45-4220-9833-1331ae6e8e56",
+  "activeVersionId": "1181c252-9d45-4220-9833-1331ae6e8e56",
+  "versionCounter": 1,
+  "triggerCount": 3,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-03T18:33:59.737Z",
+      "createdAt": "2026-12-03T18:33:59.737Z",
+      "role": "workflow:owner",
+      "workflowId": "LUNA_WF17_RADAR_01",
+      "projectId": "UMM0I4tuyi1cTXOj",
+      "project": {
+        "updatedAt": "2026-04-22T05:08:56.859Z",
+        "createdAt": "2026-04-22T05:05:02.165Z",
+        "id": "UMM0I4tuyi1cTXOj",
+        "name": "Phongthep Phimthong <eatal9937@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "e708acb1-9ea4-43be-a7ac-b367590b60d3"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

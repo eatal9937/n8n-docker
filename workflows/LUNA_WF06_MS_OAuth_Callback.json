@@ -1,0 +1,173 @@
+{
+  "updatedAt": "2026-12-03T18:20:34.178Z",
+  "createdAt": "2026-12-03T18:20:34.178Z",
+  "id": "LUNA_WF06_OAUTH_01",
+  "name": "LUNA_WF06_MS_OAuth_Callback",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "wf06-webhook",
+      "name": "MS OAuth Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "webhookId": "luna-ms-oauth-callback",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "luna-oauth-callback",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "wf06-exchange",
+      "name": "Exchange Code with LUNA Core",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://100.113.22.99:8090/v1/oauth/ms/callback",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Vq6sct8OsgUctY6M6YIn_mlZalFMBUHwbVIOrorvIX8vOfq3"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ code: $json.query?.code || \"\", state: $json.query?.state || \"\" }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "wf06-html",
+      "name": "Build Result HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const d = $input.item.json || {};\nconst ok = d.status === 'connected';\nconst acct = d.account?.userPrincipalName || d.account?.displayName || '';\nconst err = d.error?.message || d.detail || 'กรุณาขอลิงก์เข้าสู่ระบบใหม่จาก LUNA อีกครั้ง';\nconst html = ok\n  ? `<!doctype html><html><meta charset=\"utf-8\"><body style=\"font-family:sans-serif;max-width:520px;margin:60px auto;text-align:center;\"><h2>✅ เชื่อมต่อ Microsoft Teams / M365 Calendar สำเร็จ!</h2><p>บัญชี: <b>${acct}</b></p><p>ท่านสามารถปิดหน้านี้และกลับไปสั่งงาน LUNA ทาง LINE / Telegram ได้เลยครับ</p></body></html>`\n  : `<!doctype html><html><meta charset=\"utf-8\"><body style=\"font-family:sans-serif;max-width:520px;margin:60px auto;text-align:center;\"><h2>⚠️ เชื่อมต่อไม่สำเร็จ</h2><p>${String(err).replace(/</g,'&lt;')}</p></body></html>`;\nreturn [{ json: { html, statusCode: ok ? 200 : 400 } }];"
+      }
+    },
+    {
+      "id": "wf06-respond",
+      "name": "Respond OAuth HTML",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        300
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "MS OAuth Webhook": {
+      "main": [
+        [
+          {
+            "node": "Exchange Code with LUNA Core",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exchange Code with LUNA Core": {
+      "main": [
+        [
+          {
+            "node": "Build Result HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Result HTML": {
+      "main": [
+        [
+          {
+            "node": "Respond OAuth HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LUNA_WF13_ERROR_01"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": null,
+  "versionId": "dad005a2-506d-47e0-b944-481ab93f7938",
+  "activeVersionId": "dad005a2-506d-47e0-b944-481ab93f7938",
+  "versionCounter": 1,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-03T18:20:34.182Z",
+      "createdAt": "2026-12-03T18:20:34.182Z",
+      "role": "workflow:owner",
+      "workflowId": "LUNA_WF06_OAUTH_01",
+      "projectId": "UMM0I4tuyi1cTXOj",
+      "project": {
+        "updatedAt": "2026-04-22T05:08:56.859Z",
+        "createdAt": "2026-04-22T05:05:02.165Z",
+        "id": "UMM0I4tuyi1cTXOj",
+        "name": "Phongthep Phimthong <eatal9937@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "e708acb1-9ea4-43be-a7ac-b367590b60d3"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}
