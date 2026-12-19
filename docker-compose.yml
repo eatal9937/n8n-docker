@@ -13,6 +13,7 @@ services:
       - N8N_PROTOCOL=http
       - N8N_SECURE_COOKIE=false
       - TZ=Asia/Bangkok
+      - GENERIC_TIMEZONE=Asia/Bangkok
       - N8N_BLOCK_FS_WRITE_ACCESS=false
       - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false
       - N8N_NODES_INCLUDE=*
